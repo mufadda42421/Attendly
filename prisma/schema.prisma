@@ -1,0 +1,651 @@
+// Attendly — universal attendance management platform
+// PostgreSQL schema. Every tenant-owned row carries orgId and is filtered by it.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ──────────────────────────────────────────────────────────────────
+
+enum OrgType {
+  SCHOOL
+  UNIVERSITY
+  OFFICE
+  HOSPITAL
+  FACTORY
+  EVENT
+  SPORTS_CLUB
+  NGO
+  GOVERNMENT
+  COACHING_CENTER
+  RESTAURANT
+  OTHER
+}
+
+enum OrgStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MANAGER
+  TEACHER
+  HR_MANAGER
+  ATTENDANCE_OPERATOR
+  EMPLOYEE
+  STUDENT
+  PARENT
+  VIEWER
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+}
+
+enum PersonStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  HALF_DAY
+  ON_LEAVE
+  EXCUSED
+  REMOTE
+}
+
+enum AttendanceMethod {
+  MANUAL
+  QR
+  PIN
+  SELF
+  BIOMETRIC
+  LOCATION
+  IMPORT
+  SYSTEM
+}
+
+enum SessionKind {
+  DAILY
+  PERIOD
+  EVENT
+  SHIFT
+}
+
+enum SessionStatus {
+  OPEN
+  CLOSED
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  SUSPENDED
+}
+
+enum CustomFieldType {
+  TEXT
+  NUMBER
+  DATE
+  SELECT
+  BOOLEAN
+}
+
+enum NotificationType {
+  CHECK_IN
+  CHECK_OUT
+  MISSING_CHECKOUT
+  LATE
+  ABSENCE
+  LEAVE_APPLIED
+  LEAVE_APPROVED
+  LEAVE_REJECTED
+  LOW_ATTENDANCE
+  CORRECTION
+  SYSTEM
+}
+
+// ─── Identity & access ──────────────────────────────────────────────────────
+
+model User {
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  passwordHash    String
+  avatarUrl       String?
+  isPlatformAdmin Boolean   @default(false)
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  sessions       Session[]
+  memberships    Membership[]
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+  leaveApprovals LeaveApproval[]
+
+  @@index([email])
+}
+
+model Session {
+  id          String   @id // sha256(cookie token)
+  userId      String
+  activeOrgId String?
+  expiresAt   DateTime
+  ip          String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Organization {
+  id              String    @id @default(cuid())
+  name            String
+  slug            String    @unique
+  type            OrgType   @default(OFFICE)
+  status          OrgStatus @default(ACTIVE)
+  logoUrl         String?
+  settings        Json      @default("{}")
+  rolePermissions Json?
+  suspendedReason String?
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  memberships        Membership[]
+  people             Person[]
+  groups             Group[]
+  attendanceSessions AttendanceSession[]
+  attendanceRecords  AttendanceRecord[]
+  shifts             Shift[]
+  holidays           Holiday[]
+  leaveTypes         LeaveType[]
+  leaveRequests      LeaveRequest[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  customFields       CustomField[]
+  devices            BiometricDevice[]
+  subscription       Subscription?
+
+  @@index([status])
+  @@index([type])
+}
+
+model Membership {
+  id            String           @id @default(cuid())
+  orgId         String
+  userId        String?
+  role          Role             @default(EMPLOYEE)
+  status        MembershipStatus @default(ACTIVE)
+  // Links this membership to a Person profile (own profile for staff/students,
+  // child profile for parents).
+  personId      String?
+  invitedEmail  String?
+  invitedName   String?
+  permissions   String[]         @default([]) // extra permissions granted on top of the role
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user        User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  person      Person?      @relation("MembershipPerson", fields: [personId], references: [id], onDelete: SetNull)
+  groupAdmins GroupAdmin[]
+
+  @@unique([orgId, userId])
+  @@index([orgId, role])
+  @@index([userId])
+  @@index([personId])
+}
+
+// ─── People & groups ────────────────────────────────────────────────────────
+
+model Person {
+  id           String       @id @default(cuid())
+  orgId        String
+  code         String // unique ID inside the organization
+  fullName     String
+  email        String?
+  phone        String?
+  avatarUrl    String?
+  designation  String?
+  department   String?
+  joiningDate  DateTime?    @db.Date
+  status       PersonStatus @default(ACTIVE)
+  pinHash      String? // attendance PIN (hashed)
+  customData   Json         @default("{}")
+  metadata     Json         @default("{}")
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  org            Organization       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  groups         PersonGroup[]
+  records        AttendanceRecord[]
+  leaveRequests  LeaveRequest[]
+  leaveBalances  LeaveBalance[]
+  shiftAssigns   ShiftAssignment[]
+  memberships    Membership[]       @relation("MembershipPerson")
+
+  @@unique([orgId, code])
+  @@index([orgId, status])
+  @@index([orgId, fullName])
+  @@index([orgId, email])
+}
+
+model Group {
+  id           String   @id @default(cuid())
+  orgId        String
+  name         String
+  code         String?
+  type         String? // class, section, department, team, branch, ward, session, unit...
+  description  String?
+  parentId     String?
+  rules        Json     @default("{}")
+  latitude     Float?
+  longitude    Float?
+  radiusMeters Int?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  org      Organization       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  parent   Group?             @relation("GroupTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children Group[]            @relation("GroupTree")
+  members  PersonGroup[]
+  admins   GroupAdmin[]
+  sessions AttendanceSession[]
+
+  @@index([orgId])
+  @@index([orgId, type])
+  @@index([parentId])
+}
+
+model PersonGroup {
+  personId  String
+  groupId   String
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+  group  Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([personId, groupId])
+  @@index([groupId])
+}
+
+model GroupAdmin {
+  id           String @id @default(cuid())
+  groupId      String
+  membershipId String
+
+  group      Group      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, membershipId])
+  @@index([membershipId])
+}
+
+model CustomField {
+  id        String          @id @default(cuid())
+  orgId     String
+  name      String
+  key       String
+  type      CustomFieldType @default(TEXT)
+  options   String[]        @default([])
+  required  Boolean         @default(false)
+  isActive  Boolean         @default(true)
+  createdAt DateTime        @default(now())
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, key])
+}
+
+// ─── Attendance ─────────────────────────────────────────────────────────────
+
+model AttendanceSession {
+  id             String        @id @default(cuid())
+  orgId          String
+  name           String
+  kind           SessionKind   @default(DAILY)
+  status         SessionStatus @default(OPEN)
+  date           DateTime      @db.Date
+  groupId        String?
+  startTime      String?
+  endTime        String?
+  qrToken        String?       @unique
+  qrExpiresAt    DateTime?
+  allowQr        Boolean       @default(false)
+  allowPin       Boolean       @default(true)
+  allowSelf      Boolean       @default(false)
+  allowLocation  Boolean       @default(false)
+  latitude       Float?
+  longitude      Float?
+  radiusMeters   Int?
+  lateAfter      String? // "HH:mm" after which a check-in is LATE
+  note           String?
+  closedAt       DateTime?
+  createdById    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  org     Organization       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  group   Group?             @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  records AttendanceRecord[]
+
+  @@index([orgId, date])
+  @@index([orgId, kind, date])
+  @@index([groupId, date])
+}
+
+model AttendanceRecord {
+  id                String           @id @default(cuid())
+  orgId             String
+  sessionId         String
+  personId          String
+  date              DateTime         @db.Date
+  status            AttendanceStatus @default(ABSENT)
+  method            AttendanceMethod @default(MANUAL)
+  checkInAt         DateTime?
+  checkOutAt        DateTime?
+  breakMinutes      Int              @default(0)
+  workedMinutes     Int?
+  overtimeMinutes   Int              @default(0)
+  lateMinutes       Int              @default(0)
+  earlyLeaveMinutes Int              @default(0)
+  isRemote          Boolean          @default(false)
+  checkInLat        Float?
+  checkInLng        Float?
+  checkOutLat       Float?
+  checkOutLng       Float?
+  note              String?
+  markedById        String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  org     Organization       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  session AttendanceSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  person  Person             @relation(fields: [personId], references: [id], onDelete: Cascade)
+  breaks  AttendanceBreak[]
+
+  @@unique([sessionId, personId])
+  @@index([orgId, date])
+  @@index([personId, date])
+  @@index([orgId, status])
+  @@index([orgId, method])
+}
+
+model AttendanceBreak {
+  id        String    @id @default(cuid())
+  recordId  String
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  record AttendanceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@index([recordId])
+}
+
+model Shift {
+  id           String   @id @default(cuid())
+  orgId        String
+  name         String
+  startTime    String // "09:00"
+  endTime      String // "17:00"
+  breakMinutes Int      @default(30)
+  graceMinutes Int      @default(10)
+  workDays     Int[]    @default([1, 2, 3, 4, 5]) // 0 = Sunday
+  color        String   @default("#16a34a")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  org         Organization      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  assignments ShiftAssignment[]
+
+  @@index([orgId])
+}
+
+model ShiftAssignment {
+  id         String    @id @default(cuid())
+  orgId      String
+  personId   String
+  shiftId    String
+  startDate  DateTime  @db.Date
+  endDate    DateTime? @db.Date
+  daysOfWeek Int[]     @default([]) // empty = all shift work days
+  createdAt  DateTime  @default(now())
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+  shift  Shift  @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, personId])
+  @@index([shiftId])
+  @@index([orgId, startDate])
+}
+
+model Holiday {
+  id          String   @id @default(cuid())
+  orgId       String
+  name        String
+  date        DateTime @db.Date
+  recurring   Boolean  @default(false)
+  description String?
+  createdAt   DateTime @default(now())
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, date])
+}
+
+// ─── Leave ──────────────────────────────────────────────────────────────────
+
+model LeaveType {
+  id               String   @id @default(cuid())
+  orgId            String
+  name             String
+  code             String
+  color            String   @default("#16a34a")
+  annualAllowance  Float    @default(0)
+  isPaid           Boolean  @default(true)
+  requiresApproval Boolean  @default(true)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+
+  org      Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  requests LeaveRequest[]
+  balances LeaveBalance[]
+
+  @@unique([orgId, code])
+  @@index([orgId])
+}
+
+model LeaveBalance {
+  id          String @id @default(cuid())
+  orgId       String
+  personId    String
+  leaveTypeId String
+  year        Int
+  allocated   Float  @default(0)
+  used        Float  @default(0)
+
+  person    Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([personId, leaveTypeId, year])
+  @@index([orgId, year])
+}
+
+model LeaveRequest {
+  id           String      @id @default(cuid())
+  orgId        String
+  personId     String
+  leaveTypeId  String
+  startDate    DateTime    @db.Date
+  endDate      DateTime    @db.Date
+  days         Float
+  halfDay      Boolean     @default(false)
+  reason       String?
+  status       LeaveStatus @default(PENDING)
+  currentLevel Int         @default(1)
+  decidedAt    DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  org       Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  person    Person          @relation(fields: [personId], references: [id], onDelete: Cascade)
+  leaveType LeaveType       @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  approvals LeaveApproval[]
+
+  @@index([orgId, status])
+  @@index([personId, status])
+  @@index([orgId, startDate])
+}
+
+model LeaveApproval {
+  id         String      @id @default(cuid())
+  requestId  String
+  approverId String? // userId
+  level      Int
+  status     LeaveStatus @default(PENDING)
+  comment    String?
+  decidedAt  DateTime?
+  createdAt  DateTime    @default(now())
+
+  request  LeaveRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  approver User?        @relation(fields: [approverId], references: [id], onDelete: SetNull)
+
+  @@unique([requestId, level])
+  @@index([approverId, status])
+}
+
+// ─── Notifications & audit ──────────────────────────────────────────────────
+
+model Notification {
+  id        String           @id @default(cuid())
+  orgId     String?
+  userId    String
+  type      NotificationType @default(SYSTEM)
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  org  Organization? @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([orgId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  orgId      String?
+  userId     String?
+  actorEmail String?
+  action     String
+  entity     String?
+  entityId   String?
+  meta       Json     @default("{}")
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  org  Organization? @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([orgId, createdAt])
+  @@index([userId, createdAt])
+  @@index([action])
+}
+
+// ─── Billing ────────────────────────────────────────────────────────────────
+
+model Plan {
+  id            String   @id @default(cuid())
+  name          String   @unique
+  slug          String   @unique
+  description   String?
+  priceMonthly  Int      @default(0) // smallest currency unit
+  priceYearly   Int      @default(0)
+  currency      String   @default("USD")
+  limits        Json     @default("{}") // maxPeople, maxGroups, maxMembers, maxAdmins, maxBranches (-1 = unlimited)
+  features      Json     @default("[]") // list of feature keys
+  isActive      Boolean  @default(true)
+  isPublic      Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  stripePriceId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  orgId                String             @unique
+  planId               String
+  status               SubscriptionStatus @default(ACTIVE)
+  billingCycle         String             @default("monthly")
+  currentPeriodStart   DateTime           @default(now())
+  currentPeriodEnd     DateTime?
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  plan Plan         @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([planId])
+}
+
+// ─── Integrations & platform ────────────────────────────────────────────────
+
+model BiometricDevice {
+  id         String    @id @default(cuid())
+  orgId      String
+  name       String
+  serial     String
+  apiKeyHash String
+  isActive   Boolean   @default(true)
+  lastSeenAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, serial])
+  @@index([orgId])
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
