@@ -321,12 +321,12 @@ function Hero() {
             From classrooms to corporate offices, manage attendance, people and productivity with one powerful platform.
           </p>
           <div className="animate-fade-up animate-delay-300 mt-8 flex flex-col gap-3 sm:flex-row">
-            <a href="https://github.com/mufadda42421/Attendly" target="_blank" rel="noreferrer">
+            <Link href="/dashboard">
               <Button size="lg" className="group w-full shadow-lg shadow-emerald-600/20 sm:w-auto">
                 Get started
                 <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
               </Button>
-            </a>
+            </Link>
             <a href="#features">
               <Button size="lg" variant="outline" className="w-full sm:w-auto">
                 Explore Features
@@ -896,11 +896,11 @@ function FinalCta() {
               Create your workspace, choose your organization type, and start marking attendance in minutes.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <a href="https://github.com/mufadda42421/Attendly" target="_blank" rel="noreferrer">
+              <Link href="/dashboard">
                 <Button size="lg" className="group w-full bg-white text-emerald-800 hover:bg-white/90 sm:w-auto">
                   Get started <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </Button>
-              </a>
+              </Link>
               <a href={`mailto:${CONTACT_EMAIL}`}>
                 <Button size="lg" variant="outline" className="w-full border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white sm:w-auto">
                   <Mail className="h-4 w-4" /> Talk to us
