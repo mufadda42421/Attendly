@@ -61,6 +61,10 @@ Password for all demo accounts: `Demo@12345` (platform admin uses `Admin@12345`)
 
 See `.env.example`. Key vars: `DATABASE_URL`, `SESSION_SECRET`, `PASSWORD_PEPPER`. Optional: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`.
 
+## License
+
+MIT. See `LICENSE`.
+
 ## Contact
 
 jaorawalamuaddal7@gmail.com
