@@ -323,7 +323,7 @@ function Hero() {
           <div className="animate-fade-up animate-delay-300 mt-8 flex flex-col gap-3 sm:flex-row">
             <a href="https://github.com/mufadda42421/Attendly" target="_blank" rel="noreferrer">
               <Button size="lg" className="group w-full shadow-lg shadow-emerald-600/20 sm:w-auto">
-                View on GitHub
+                Get started
                 <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
               </Button>
             </a>
@@ -898,7 +898,7 @@ function FinalCta() {
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <a href="https://github.com/mufadda42421/Attendly" target="_blank" rel="noreferrer">
                 <Button size="lg" className="group w-full bg-white text-emerald-800 hover:bg-white/90 sm:w-auto">
-                  View on GitHub <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  Get started <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </Button>
               </a>
               <a href={`mailto:${CONTACT_EMAIL}`}>
