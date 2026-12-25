@@ -123,7 +123,6 @@ const NAV_LINKS = [
   { href: "#industries", label: "Industries" },
   { href: "#methods", label: "Attendance" },
   { href: "#features", label: "Features" },
-  { href: "#pricing", label: "Pricing" },
   { href: "#faq", label: "FAQ" },
 ];
 
@@ -159,16 +158,11 @@ function Header() {
         </nav>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Link href="/login" className="hidden sm:inline-flex">
-            <Button variant="ghost" size="sm" className="h-9 px-3">
-              Sign in
-            </Button>
-          </Link>
-          <Link href="/register" className="hidden sm:inline-flex">
+          <a href="https://github.com/mufadda42421/Attendly" target="_blank" rel="noreferrer" className="hidden sm:inline-flex">
             <Button size="sm" className="h-9 px-4">
-              Start Now <ArrowRight className="h-3.5 w-3.5" />
+              View on GitHub <ArrowRight className="h-3.5 w-3.5" />
             </Button>
-          </Link>
+          </a>
           <button
             type="button"
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card lg:hidden"
@@ -194,17 +188,12 @@ function Header() {
               </a>
             ))}
           </nav>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Link href="/login">
-              <Button variant="outline" className="w-full">
-                Sign in
-              </Button>
-            </Link>
-            <Link href="/register">
+          <div className="mt-3">
+            <a href="https://github.com/mufadda42421/Attendly" target="_blank" rel="noreferrer">
               <Button className="w-full">
-                Start Now <ArrowRight className="h-4 w-4" />
+                View on GitHub <ArrowRight className="h-4 w-4" />
               </Button>
-            </Link>
+            </a>
           </div>
         </div>
       ) : null}
@@ -332,12 +321,12 @@ function Hero() {
             From classrooms to corporate offices, manage attendance, people and productivity with one powerful platform.
           </p>
           <div className="animate-fade-up animate-delay-300 mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/register">
+            <a href="https://github.com/mufadda42421/Attendly" target="_blank" rel="noreferrer">
               <Button size="lg" className="group w-full shadow-lg shadow-emerald-600/20 sm:w-auto">
-                Start Now
+                View on GitHub
                 <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
               </Button>
-            </Link>
+            </a>
             <a href="#features">
               <Button size="lg" variant="outline" className="w-full sm:w-auto">
                 Explore Features
@@ -635,13 +624,10 @@ function AnalyticsPreview() {
             ))}
           </div>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link href="/register">
+            <a href="https://github.com/mufadda42421/Attendly" target="_blank" rel="noreferrer">
               <Button>
-                Start tracking free <ArrowRight className="h-4 w-4" />
+                View on GitHub <ArrowRight className="h-4 w-4" />
               </Button>
-            </Link>
-            <a href="#pricing" className="inline-flex">
-              <Button variant="outline">See plans</Button>
             </a>
           </div>
         </Reveal>
@@ -910,11 +896,11 @@ function FinalCta() {
               Create your workspace, choose your organization type, and start marking attendance in minutes.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link href="/register">
+              <a href="https://github.com/mufadda42421/Attendly" target="_blank" rel="noreferrer">
                 <Button size="lg" className="group w-full bg-white text-emerald-800 hover:bg-white/90 sm:w-auto">
-                  Start Now <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  View on GitHub <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </Button>
-              </Link>
+              </a>
               <a href={`mailto:${CONTACT_EMAIL}`}>
                 <Button size="lg" variant="outline" className="w-full border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white sm:w-auto">
                   <Mail className="h-4 w-4" /> Talk to us
@@ -964,8 +950,7 @@ function Footer() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Get started</p>
           <ul className="mt-3 space-y-2 text-sm text-foreground/75">
-            <li><Link href="/register" className="hover:text-primary">Create an account</Link></li>
-            <li><Link href="/login" className="hover:text-primary">Sign in</Link></li>
+            <li><a href="https://github.com/mufadda42421/Attendly" target="_blank" rel="noreferrer" className="hover:text-primary">View on GitHub</a></li>
             <li><Link href="/checkin" className="hover:text-primary">PIN check-in kiosk</Link></li>
             <li><a href="#security" className="hover:text-primary">Security</a></li>
             <li><a href="#faq" className="hover:text-primary">FAQ</a></li>
@@ -994,7 +979,6 @@ export function LandingContent({ plans }: { plans: PublicPlan[] }) {
         <Features />
         <AnalyticsPreview />
         <Security />
-        <Pricing plans={plans} />
         <Faq />
         <FinalCta />
       </main>
